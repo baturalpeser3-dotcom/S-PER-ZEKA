@@ -1,0 +1,319 @@
+
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<meta name="theme-color" content="#080d18">
+<title>SÜPER ZEKA</title>
+
+<style>
+*{box-sizing:border-box}
+
+body{
+ margin:0;
+ background:#080d18;
+ color:white;
+ font-family:Arial,sans-serif;
+ height:100dvh;
+ display:flex;
+ flex-direction:column;
+}
+
+header{
+ background:#101a2c;
+ padding:17px;
+ text-align:center;
+ border-bottom:1px solid #293650;
+}
+
+.logo{
+ font-size:23px;
+ font-weight:bold;
+ letter-spacing:2px;
+ color:#78aaff;
+}
+
+#status{
+ color:#a7b7d0;
+ font-size:12px;
+ margin-top:7px;
+}
+
+.menu{
+ display:flex;
+ justify-content:center;
+ gap:9px;
+ padding:12px 8px;
+ flex-wrap:wrap;
+ background:#0c1423;
+}
+
+.menu button{
+ background:#192943;
+ color:white;
+ border:1px solid #344968;
+ border-radius:20px;
+ padding:9px 13px;
+ font-size:12px;
+}
+
+#chat{
+ flex:1;
+ overflow-y:auto;
+ padding:15px;
+ display:flex;
+ flex-direction:column;
+ gap:13px;
+}
+
+.msg{
+ max-width:88%;
+ padding:13px 15px;
+ border-radius:16px;
+ line-height:1.55;
+ white-space:pre-wrap;
+ overflow-wrap:anywhere;
+ font-size:15px;
+}
+
+.user{
+ align-self:flex-end;
+ background:#2457a5;
+}
+
+.ai{
+ align-self:flex-start;
+ background:#17243a;
+}
+
+#bottom{
+ display:flex;
+ gap:8px;
+ padding:12px;
+ background:#101a2c;
+ border-top:1px solid #293650;
+}
+
+#message{
+ flex:1;
+ min-width:0;
+ background:#080d18;
+ color:white;
+ border:1px solid #344968;
+ border-radius:13px;
+ padding:14px;
+ font-size:16px;
+ outline:none;
+}
+
+#send{
+ background:#3479dc;
+ color:white;
+ border:0;
+ border-radius:13px;
+ padding:0 19px;
+ font-weight:bold;
+}
+
+button:disabled{
+ opacity:.5;
+}
+
+#newChat{
+ background:#263c5d;
+ color:white;
+ border:0;
+ border-radius:10px;
+ padding:9px 13px;
+}
+</style>
+</head>
+
+<body>
+
+<header>
+ <div class="logo">✦ SÜPER ZEKA</div>
+ <div id="status">Yapay zekâ bağlantısı hazırlanıyor</div>
+</header>
+
+<div class="menu">
+ <button onclick="quickAsk('Bilgi AI: Sorumu cevapla.')">Bilgi AI</button>
+ <button onclick="quickAsk('Hesaplama yapmama yardım et.')">Hesapla</button>
+ <button onclick="quickAsk('Ödevimde bana yardımcı ol.')">Ödev Yardımı</button>
+ <button onclick="quickAsk('Bana yaratıcı fikirler üret.')">Fikir AI</button>
+ <button onclick="quickAsk('Benimle eğlenceli bir sohbet yap.')">Eğlence</button>
+ <button onclick="showHistory()">Geçmiş</button>
+ <button onclick="newChat()" id="newChat">Yeni Sohbet</button>
+</div>
+
+<div id="chat">
+ <div class="msg ai">
+ Merhaba! Ben Süper Zeka.
+
+ Bana istediğin soruyu sorabilirsin. Derslerinde yardımcı olabilir, hesaplama yapabilir, bilgi verebilir ve seninle sohbet edebilirim.
+ </div>
+</div>
+
+<div id="bottom">
+ <input id="message" type="text" placeholder="Mesajını yaz..." autocomplete="off">
+ <button id="send" onclick="sendMessage()">Gönder</button>
+</div>
+
+<script>
+const API_URL = "https://s-per-zeka-orwv.onrender.com";
+
+const chat = document.getElementById("chat");
+const input = document.getElementById("message");
+const sendButton = document.getElementById("send");
+const statusText = document.getElementById("status");
+
+let history = [];
+let savedChats = [];
+
+try{
+ savedChats = JSON.parse(localStorage.getItem("superzeka_chats") || "[]");
+}catch(e){
+ savedChats = [];
+}
+
+function addMessage(text,type){
+ const div = document.createElement("div");
+ div.className = "msg " + type;
+ div.textContent = text;
+ chat.appendChild(div);
+ chat.scrollTop = chat.scrollHeight;
+ return div;
+}
+
+function saveChat(){
+ localStorage.setItem("superzeka_chats",JSON.stringify(savedChats));
+}
+
+function saveCurrentChat(){
+ if(history.length === 0) return;
+
+ savedChats.push({
+  date:new Date().toLocaleString("tr-TR"),
+  messages:history
+ });
+
+ saveChat();
+}
+
+async function sendMessage(){
+ const message = input.value.trim();
+
+ if(!message || sendButton.disabled) return;
+
+ addMessage(message,"user");
+ input.value = "";
+
+ sendButton.disabled = true;
+ statusText.textContent = "Süper Zeka düşünüyor...";
+
+ const loading = addMessage("Cevap hazırlanıyor...","ai");
+
+ try{
+  const response = await fetch(API_URL + "/chat",{
+   method:"POST",
+   headers:{
+    "Content-Type":"application/json"
+   },
+   body:JSON.stringify({
+    message:message,
+    history:history
+   })
+  });
+
+  const data = await response.json();
+
+  if(!response.ok){
+   throw new Error(data.error || "Sunucu hatası");
+  }
+
+  if(!data.answer){
+   throw new Error("Yapay zekâ boş cevap gönderdi.");
+  }
+
+  loading.textContent = data.answer;
+
+  history.push(
+   {role:"user",parts:[{text:message}]},
+   {role:"model",parts:[{text:data.answer}]}
+  );
+
+  statusText.textContent = "Bağlantı hazır";
+
+ }catch(error){
+  loading.textContent = "Bağlantı hatası: " + error.message;
+  statusText.textContent = "Bağlantı kontrol edilmeli";
+ }
+
+ sendButton.disabled = false;
+ input.focus();
+}
+
+function quickAsk(text){
+ input.value = text;
+ sendMessage();
+}
+
+function newChat(){
+ saveCurrentChat();
+ history = [];
+ chat.innerHTML = "";
+ addMessage("Yeni sohbet başladı. Sana nasıl yardımcı olabilirim?","ai");
+}
+
+function showHistory(){
+ chat.innerHTML = "";
+
+ if(savedChats.length === 0){
+  addMessage("Henüz kayıtlı sohbetin yok.","ai");
+  return;
+ }
+
+ savedChats.forEach((item,index)=>{
+  const button = document.createElement("button");
+  button.textContent = "Sohbet " + (index+1) + " - " + item.date;
+  button.style.cssText = "padding:12px;background:#192943;color:white;border:1px solid #344968;border-radius:10px;text-align:left;";
+
+  button.onclick = ()=>{
+   history = item.messages.slice();
+
+   chat.innerHTML = "";
+
+   history.forEach(msg=>{
+    const text = msg.parts.map(p=>p.text).join("");
+    addMessage(text,msg.role === "user" ? "user" : "ai");
+   });
+  };
+
+  chat.appendChild(button);
+ });
+
+ chat.scrollTop = 0;
+}
+
+input.addEventListener("keydown",function(event){
+ if(event.key === "Enter"){
+  sendMessage();
+ }
+});
+
+fetch(API_URL + "/health")
+.then(response=>{
+ if(!response.ok) throw new Error();
+ return response.json();
+})
+.then(()=>{
+ statusText.textContent = "Sunucu bağlantısı hazır";
+})
+.catch(()=>{
+ statusText.textContent = "Sunucuya bağlanılamadı";
+});
+</script>
+
+</body>
+</html>
